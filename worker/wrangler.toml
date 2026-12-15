@@ -1,0 +1,11 @@
+name = "thumbs"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "thumbnail-vtt"
+
+[vars]
+# Troque pela URL do seu player (sem barra no final). Use "*" para liberar tudo.
+ALLOWED_ORIGIN = "https://watchmovie-tv.pages.dev"
