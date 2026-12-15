@@ -1,0 +1,5 @@
+{
+  "name": "thumbs-client",
+  "type": "module",
+  "dependencies": { "adm-zip": "^0.5.16" }
+}
