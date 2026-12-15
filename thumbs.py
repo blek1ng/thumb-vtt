@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import av
 from PIL import Image
 
-URL = os.environ["VIDEO_URL"]
+URL = os.environ["VIDEO_URL"].strip()
 IV = int(os.environ.get("INTERVAL", "10"))     # segundos entre miniaturas
 W = int(os.environ.get("THUMB_W", "160"))      # largura da miniatura
 COLS = int(os.environ.get("COLS", "10"))

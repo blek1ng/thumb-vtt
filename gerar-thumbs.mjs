@@ -31,7 +31,7 @@ export async function gerarThumbs(videoUrl, { interval = 10, outDir = './out', t
     method: 'POST',
     body: JSON.stringify({
       ref: GH_REF,
-      inputs: { request_id: requestId, video_url: videoUrl, interval: String(interval) },
+      inputs: { request_id: requestId, video_url: videoUrl.trim(), interval: String(interval) },
     }),
   });
 
@@ -65,7 +65,7 @@ export async function gerarThumbs(videoUrl, { interval = 10, outDir = './out', t
   for (const e of zip.getEntries()) if (!e.isDirectory) files[e.entryName] = e.getData();
 
   // 5) apaga o artifact do GitHub (libera cota); falha aqui não importa
-  await gh(`/actions/artifacts/${art.id}`, { method: 'DELETE' }).catch(() => {});
+  await gh(`/actions/artifacts/${art.id}`, { method: 'DELETE' }).catch(() => { });
 
   // 6) salva em disco (opcional)
   const dir = path.join(outDir, requestId);
