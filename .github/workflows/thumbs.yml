@@ -28,6 +28,18 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Diagnóstico
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+        run: |
+          echo "::add-mask::$VIDEO_URL"
+          echo "--- sem UA (padrão do curl) ---"
+          curl -s -o /dev/null -D - -r 0-1023 "$VIDEO_URL" | head -15
+          echo "--- UA de navegador ---"
+          curl -s -o /dev/null -D - -r 0-1023 -A "Mozilla/5.0" "$VIDEO_URL" | head -15
+          echo "--- UA do ffmpeg ---"
+          curl -s -o /dev/null -D - -r 0-1023 -A "Lavf/60.16.100" "$VIDEO_URL" | head -15
+
       - name: Gerar sprites e VTT
         env:
           VIDEO_URL: ${{ inputs.video_url }}
