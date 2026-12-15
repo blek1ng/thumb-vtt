@@ -42,8 +42,37 @@ jobs:
           INTERVAL: ${{ inputs.interval }}
         run: python thumbs.py
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thumbs-${{ inputs.request_id }}
-          path: out/
-          retention-days: 1
+      - name: Enviar para o R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          DEST: s3://${{ secrets.R2_BUCKET }}/thumbs/${{ inputs.request_id }}/
+          CACHE: public, max-age=31536000, immutable
+        run: |
+          aws s3 cp out/ "$DEST" --recursive --endpoint-url "$ENDPOINT" \
+            --exclude "*" --include "sprite_*.jpg" \
+            --content-type "image/jpeg" --cache-control "$CACHE"
+
+          aws s3 cp out/thumbs.vtt "${DEST}thumbs.vtt" --endpoint-url "$ENDPOINT" \
+            --content-type "text/vtt; charset=utf-8" --cache-control "$CACHE"
+
+          aws s3 cp out/meta.json "${DEST}meta.json" --endpoint-url "$ENDPOINT" \
+            --content-type "application/json" --cache-control "$CACHE"
+
+      # Opcional: avisa seu sistema quando terminar (crie o secret WEBHOOK_URL).
+      - name: Avisar webhook
+        if: always()
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          STATUS: ${{ job.status }}
+          REQUEST_ID: ${{ inputs.request_id }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL" \
+              -H "Content-Type: application/json" \
+              -d "{\"request_id\":\"$REQUEST_ID\",\"status\":\"$STATUS\",\"vtt\":\"thumbs/$REQUEST_ID/thumbs.vtt\"}" || true
+          fi
