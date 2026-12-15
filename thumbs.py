@@ -24,8 +24,9 @@ OPTS = {
 
 
 def open_video():
-    return av.open(URL, options=OPTS, timeout=30)
-
+    if URL.startswith(("http://", "https://")):
+        return av.open(URL, options=OPTS, timeout=30)
+    return av.open(URL)
 
 # --- metadados: abre uma vez, lê só o índice do arquivo ---
 c = open_video()
