@@ -1,12 +1,25 @@
 name: Gerar thumbs
-run-name: thumbs ${{ inputs.request_id }}
+run-name: thumbs ${{ inputs.type }} ${{ inputs.id }}${{ inputs.season && format(' S{0}E{1}', inputs.season, inputs.episode) || '' }}
 
 on:
   workflow_dispatch:
     inputs:
-      request_id:
-        description: 'ID da requisição'
+      type:
+        description: 'Tipo'
         required: true
+        type: choice
+        options: [movie, serie]
+      id:
+        description: 'ID (TMDB) do filme ou da série'
+        required: true
+      season:
+        description: 'Temporada (só séries)'
+        required: false
+        default: ''
+      episode:
+        description: 'Episódio (só séries)'
+        required: false
+        default: ''
       video_url:
         description: 'URL do vídeo'
         required: true
@@ -27,6 +40,25 @@ jobs:
           cache: pip
 
       - run: pip install -r requirements.txt
+
+      - name: Definir destino
+        id: dest
+        env:
+          TYPE: ${{ inputs.type }}
+          ID: ${{ inputs.id }}
+          SEASON: ${{ inputs.season }}
+          EPISODE: ${{ inputs.episode }}
+        run: |
+          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "id inválido"; exit 1; }
+          if [ "$TYPE" = "movie" ]; then
+            P="movie_$ID"
+          else
+            [[ "$SEASON" =~ ^[0-9]+$ && "$EPISODE" =~ ^[0-9]+$ ]] \
+              || { echo "série precisa de season e episode numéricos"; exit 1; }
+            P="serie_$ID/S${SEASON}E${EPISODE}"
+          fi
+          echo "prefix=thumbs/$P" >> "$GITHUB_OUTPUT"
+          echo "destino: thumbs/$P"
 
       - name: Baixar vídeo
         env:
@@ -50,7 +82,7 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          DEST: s3://${{ secrets.R2_BUCKET }}/thumbs/${{ inputs.request_id }}/
+          DEST: s3://${{ secrets.R2_BUCKET }}/${{ steps.dest.outputs.prefix }}/
           CACHE: public, max-age=31536000, immutable
         run: |
           aws s3 cp out/ "$DEST" --recursive --endpoint-url "$ENDPOINT" \
@@ -63,16 +95,15 @@ jobs:
           aws s3 cp out/meta.json "${DEST}meta.json" --endpoint-url "$ENDPOINT" \
             --content-type "application/json" --cache-control "$CACHE"
 
-      # Opcional: avisa seu sistema quando terminar (crie o secret WEBHOOK_URL).
       - name: Avisar webhook
         if: always()
         env:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           STATUS: ${{ job.status }}
-          REQUEST_ID: ${{ inputs.request_id }}
+          PREFIX: ${{ steps.dest.outputs.prefix }}
         run: |
-          if [ -n "$WEBHOOK_URL" ]; then
+          if [ -n "$WEBHOOK_URL" ] && [ -n "$PREFIX" ]; then
             curl -fsS -X POST "$WEBHOOK_URL" \
               -H "Content-Type: application/json" \
-              -d "{\"request_id\":\"$REQUEST_ID\",\"status\":\"$STATUS\",\"vtt\":\"thumbs/$REQUEST_ID/thumbs.vtt\"}" || true
+              -d "{\"path\":\"$PREFIX\",\"status\":\"$STATUS\",\"vtt\":\"$PREFIX/thumbs.vtt\"}" || true
           fi
