@@ -1,1 +1,1 @@
-# thumbnail-vtt
+# thumb-vtt
