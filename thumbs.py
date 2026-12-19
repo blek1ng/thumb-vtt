@@ -8,15 +8,15 @@ import av
 from PIL import Image
 
 URL = os.environ["VIDEO_URL"].strip()
-IV = int(os.environ.get("INTERVAL", "10"))     # segundos entre miniaturas
-W = int(os.environ.get("THUMB_W", "160"))      # largura da miniatura
+IV = int(os.environ.get("INTERVAL", "10")) # segundos entre miniaturas
+W = int(os.environ.get("THUMB_W", "160")) # largura da miniatura
 COLS = int(os.environ.get("COLS", "10"))
 ROWS = int(os.environ.get("ROWS", "10"))
-WORKERS = int(os.environ.get("WORKERS", "4"))  # conexões paralelas
+WORKERS = int(os.environ.get("WORKERS", "4")) # conexoes paralelas
 OUT = os.environ.get("OUT_DIR", "out")
 
 OPTS = {
-    "multiple_requests": "1",      # reaproveita a conexão HTTP
+    "multiple_requests": "1", # reaproveita a conexao HTTP
     "reconnect": "1",
     "reconnect_streamed": "1",
     "reconnect_delay_max": "5",
@@ -28,15 +28,15 @@ def open_video():
         return av.open(URL, options=OPTS, timeout=30)
     return av.open(URL)
 
-# --- metadados: abre uma vez, lê só o índice do arquivo ---
+# metadados: abre uma vez, le so o indice do arquivo
 c = open_video()
 st = c.streams.video[0]
 if c.duration:
     dur = c.duration / av.time_base
 else:
     dur = float(st.duration * st.time_base)
-cc = getattr(st, "cctx", None) or st.codec_context  # compatível com versões do PyAV
-H = max(2, round(W * cc.height / cc.width / 2) * 2)  # mantém a proporção
+cc = getattr(st, "cctx", None) or st.codec_context  # compativel com versoes do PyAV
+H = max(2, round(W * cc.height / cc.width / 2) * 2)  # mantem a proporcao
 c.close()
 
 total = max(1, math.ceil(dur / IV))
@@ -45,17 +45,17 @@ print(f"duração={dur:.1f}s miniaturas={total} tamanho={W}x{H}")
 
 
 def grab(indices):
-    """Cada worker abre o vídeo uma vez e faz seeks nessa conexão."""
+    """Cada worker abre o video uma vez e faz seeks nessa conexao."""
     c = open_video()
     st = c.streams.video[0]
     res = {}
     for i in indices:
         t = min(i * IV, max(dur - 0.5, 0))
         img = None
-        for _ in range(2):  # uma nova tentativa se falhar
+        for _ in range(2): # uma nova tentativa se falhar
             try:
                 c.seek(int(t / st.time_base), stream=st, backward=True)
-                for frame in c.decode(st):  # decodifica 1 frame e para
+                for frame in c.decode(st): # decodifica 1 frame e para
                     img = frame.to_image().resize((W, H), Image.BILINEAR)
                     break
                 if img:
@@ -85,7 +85,7 @@ for i in range(total):
     ordered.append(img)
     prev = img
 
-# --- sprites ---
+# sprites
 os.makedirs(OUT, exist_ok=True)
 num_sprites = math.ceil(total / per)
 for s in range(num_sprites):
@@ -96,7 +96,7 @@ for s in range(num_sprites):
     sheet.save(f"{OUT}/sprite_{s + 1:03}.jpg", quality=70)
 
 
-# --- VTT ---
+# VTT
 def fmt(sec):
     ms = int(round(sec * 1000))
     h, ms = divmod(ms, 3_600_000)

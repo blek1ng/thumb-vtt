@@ -20,12 +20,15 @@ on:
         description: 'Episódio (só séries)'
         required: false
         default: ''
-      video_url:
-        description: 'URL do vídeo'
+      VP:
+        description: 'VP'
         required: true
       interval:
         description: 'Intervalo entre miniaturas (s)'
         default: '10'
+
+permissions:
+  contents: read
 
 jobs:
   thumbs:
@@ -62,10 +65,10 @@ jobs:
 
       - name: Baixar vídeo
         env:
-          VIDEO_URL: ${{ inputs.video_url }}
+          VH: ${{ secrets.VH }}
+          VP: ${{ inputs.VP }}
         run: |
-          echo "::add-mask::$VIDEO_URL"
-          curl -fL --retry 3 -o video.mp4 "$VIDEO_URL"
+          curl -fL --retry 3 -o video.mp4 "https://${VH}${VP}"
           ls -lh video.mp4
 
       - name: Gerar sprites e VTT

@@ -2,20 +2,34 @@
 // Só aceita GET/HEAD e só o prefixo "thumbs/".
 
 const ALLOWED_PREFIX = "thumbs/";
+const LOCALHOST_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
-function corsHeaders(env) {
-  return {
-    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
+function corsHeaders(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGIN || "*")
+    .split(",")
+    .map((s) => s.trim().replace(/\/$/, ""));
+  const isLocal = env.ALLOW_LOCALHOST === "true" && LOCALHOST_REGEX.test(origin);
+
+  const headers = {
     "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "*",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
+
+  if (allowed.includes("*")) {
+    headers["Access-Control-Allow-Origin"] = "*";
+  } else if (allowed.includes(origin) || isLocal) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+
+  return headers;
 }
 
 export default {
   async fetch(request, env) {
-    const cors = corsHeaders(env);
+    const cors = corsHeaders(request, env);
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors });
