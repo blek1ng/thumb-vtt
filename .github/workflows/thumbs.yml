@@ -63,19 +63,20 @@ jobs:
           echo "prefix=thumbs/$P" >> "$GITHUB_OUTPUT"
           echo "destino: thumbs/$P"
 
-      - name: Baixar vídeo
+      - name: Gerar sprites e VTT
         env:
           VH: ${{ secrets.VH }}
           VP: ${{ inputs.VP }}
-        run: |
-          curl -fL --retry 3 -o video.mp4 "https://${VH}${VP}"
-          ls -lh video.mp4
-
-      - name: Gerar sprites e VTT
-        env:
-          VIDEO_URL: video.mp4
           INTERVAL: ${{ inputs.interval }}
-        run: python thumbs.py
+          WORKERS: '8'
+        run: |
+          # 1) tenta ler direto da URL (só baixa os keyframes necessários)
+          if ! VIDEO_URL="https://${VH}${VP}" timeout 30 python thumbs.py; then
+            # 2) fallback: baixa o vídeo inteiro
+            echo "leitura remota falhou, baixando o arquivo"
+            curl -fL --retry 3 -o video.mp4 "https://${VH}${VP}"
+            VIDEO_URL=video.mp4 python thumbs.py
+          fi
 
       - name: Enviar para o R2
         env:
@@ -88,15 +89,19 @@ jobs:
           DEST: s3://${{ secrets.R2_BUCKET }}/${{ steps.dest.outputs.prefix }}/
           CACHE: public, max-age=31536000, immutable
         run: |
+          pids=()
+
           aws s3 cp out/ "$DEST" --recursive --endpoint-url "$ENDPOINT" \
             --exclude "*" --include "sprite_*.jpg" \
-            --content-type "image/jpeg" --cache-control "$CACHE"
+            --content-type "image/jpeg" --cache-control "$CACHE" & pids+=($!)
 
           aws s3 cp out/thumbs.vtt "${DEST}thumbs.vtt" --endpoint-url "$ENDPOINT" \
-            --content-type "text/vtt; charset=utf-8" --cache-control "$CACHE"
+            --content-type "text/vtt; charset=utf-8" --cache-control "$CACHE" & pids+=($!)
 
           aws s3 cp out/meta.json "${DEST}meta.json" --endpoint-url "$ENDPOINT" \
-            --content-type "application/json" --cache-control "$CACHE"
+            --content-type "application/json" --cache-control "$CACHE" & pids+=($!)
+
+          for p in "${pids[@]}"; do wait "$p"; done
 
       - name: Avisar webhook
         if: always()
