@@ -70,13 +70,8 @@ jobs:
           INTERVAL: ${{ inputs.interval }}
           WORKERS: '8'
         run: |
-          # 1) tenta ler direto da URL (só baixa os keyframes necessários)
-          if ! VIDEO_URL="https://${VH}${VP}" timeout 30 python thumbs.py; then
-            # 2) fallback: baixa o vídeo inteiro
-            echo "leitura remota falhou, baixando o arquivo"
-            curl -fL --retry 3 -o video.mp4 "https://${VH}${VP}"
-            VIDEO_URL=video.mp4 python thumbs.py
-          fi
+          curl -fL --retry 3 -o video.mp4 "https://${VH}${VP}"
+          VIDEO_URL=video.mp4 python thumbs.py
 
       - name: Enviar para o R2
         env:
