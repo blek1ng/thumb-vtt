@@ -63,12 +63,13 @@ jobs:
           echo "prefix=thumbs/$P" >> "$GITHUB_OUTPUT"
           echo "destino: thumbs/$P"
 
-      - name: Gerar sprites e VTT
+      - name: Gerar sprites e meta.json
         env:
           VH: ${{ secrets.VH }}
           VP: ${{ inputs.VP }}
           INTERVAL: ${{ inputs.interval }}
           WORKERS: '8'
+          WRITE_VTT: '0'
         run: |
           curl -fL --retry 3 -o video.mp4 "https://${VH}${VP}"
           VIDEO_URL=video.mp4 python thumbs.py
@@ -90,9 +91,6 @@ jobs:
             --exclude "*" --include "sprite_*.jpg" \
             --content-type "image/jpeg" --cache-control "$CACHE" & pids+=($!)
 
-          aws s3 cp out/thumbs.vtt "${DEST}thumbs.vtt" --endpoint-url "$ENDPOINT" \
-            --content-type "text/vtt; charset=utf-8" --cache-control "$CACHE" & pids+=($!)
-
           aws s3 cp out/meta.json "${DEST}meta.json" --endpoint-url "$ENDPOINT" \
             --content-type "application/json" --cache-control "$CACHE" & pids+=($!)
 
@@ -108,5 +106,5 @@ jobs:
           if [ -n "$WEBHOOK_URL" ] && [ -n "$PREFIX" ]; then
             curl -fsS -X POST "$WEBHOOK_URL" \
               -H "Content-Type: application/json" \
-              -d "{\"path\":\"$PREFIX\",\"status\":\"$STATUS\",\"vtt\":\"$PREFIX/thumbs.vtt\"}" || true
+              -d "{\"path\":\"$PREFIX\",\"status\":\"$STATUS\",\"meta\":\"$PREFIX/meta.json\"}" || true
           fi

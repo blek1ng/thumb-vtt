@@ -8,15 +8,16 @@ import av
 from PIL import Image
 
 URL = os.environ["VIDEO_URL"].strip()
-IV = int(os.environ.get("INTERVAL", "10")) # segundos entre miniaturas
-W = int(os.environ.get("THUMB_W", "160")) # largura da miniatura
+IV = int(os.environ.get("INTERVAL", "10"))  # segundos entre miniaturas
+W = int(os.environ.get("THUMB_W", "160"))  # largura da miniatura
 COLS = int(os.environ.get("COLS", "10"))
 ROWS = int(os.environ.get("ROWS", "10"))
-WORKERS = int(os.environ.get("WORKERS", "4")) # conexoes paralelas
+WORKERS = int(os.environ.get("WORKERS", "4"))  # conexoes paralelas
 OUT = os.environ.get("OUT_DIR", "out")
+WRITE_VTT = os.environ.get("WRITE_VTT", "0").strip().lower() in ("1", "true", "yes")
 
 OPTS = {
-    "multiple_requests": "1", # reaproveita a conexao HTTP
+    "multiple_requests": "1",  # reaproveita a conexao HTTP
     "reconnect": "1",
     "reconnect_streamed": "1",
     "reconnect_delay_max": "5",
@@ -27,6 +28,7 @@ def open_video():
     if URL.startswith(("http://", "https://")):
         return av.open(URL, options=OPTS, timeout=30)
     return av.open(URL)
+
 
 # metadados: abre uma vez, le so o indice do arquivo
 c = open_video()
@@ -52,10 +54,10 @@ def grab(indices):
     for i in indices:
         t = min(i * IV, max(dur - 0.5, 0))
         img = None
-        for _ in range(2): # uma nova tentativa se falhar
+        for _ in range(2):  # uma nova tentativa se falhar
             try:
                 c.seek(int(t / st.time_base), stream=st, backward=True)
-                for frame in c.decode(st): # decodifica 1 frame e para
+                for frame in c.decode(st):  # decodifica 1 frame e para
                     img = frame.to_image().resize((W, H), Image.BILINEAR)
                     break
                 if img:
@@ -87,16 +89,16 @@ for i in range(total):
 
 # sprites
 os.makedirs(OUT, exist_ok=True)
+pad_len = max(3, len(str(math.ceil(total / per))))
 num_sprites = math.ceil(total / per)
 for s in range(num_sprites):
-    chunk = ordered[s * per:(s + 1) * per]
+    chunk = ordered[s * per : (s + 1) * per]
     sheet = Image.new("RGB", (COLS * W, math.ceil(len(chunk) / COLS) * H))
     for k, im in enumerate(chunk):
         sheet.paste(im, ((k % COLS) * W, (k // COLS) * H))
-    sheet.save(f"{OUT}/sprite_{s + 1:03}.jpg", quality=70)
+    sheet.save(f"{OUT}/sprite_{s + 1:0{pad_len}d}.jpg", quality=70)
 
 
-# VTT
 def fmt(sec):
     ms = int(round(sec * 1000))
     h, ms = divmod(ms, 3_600_000)
@@ -105,19 +107,30 @@ def fmt(sec):
     return f"{h:02}:{m:02}:{s:02}.{ms:03}"
 
 
-lines = ["WEBVTT", ""]
-for i in range(total):
-    start, end = i * IV, min(i * IV + IV, dur)
-    s, k = divmod(i, per)
-    x, y = (k % COLS) * W, (k // COLS) * H
-    lines.append(f"{fmt(start)} --> {fmt(end)}")
-    lines.append(f"sprite_{s + 1:03}.jpg#xywh={x},{y},{W},{H}")
-    lines.append("")
-open(f"{OUT}/thumbs.vtt", "w", encoding="utf-8").write("\n".join(lines))
+if WRITE_VTT:
+    lines = ["WEBVTT", ""]
+    for i in range(total):
+        start, end = i * IV, min(i * IV + IV, dur)
+        s, k = divmod(i, per)
+        x, y = (k % COLS) * W, (k // COLS) * H
+        lines.append(f"{fmt(start)} --> {fmt(end)}")
+        lines.append(f"sprite_{s + 1:0{pad_len}d}.jpg#xywh={x},{y},{W},{H}")
+        lines.append("")
+    with open(f"{OUT}/thumbs.vtt", "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
 
-json.dump(
-    {"duration": dur, "interval": IV, "total": total, "thumb": [W, H],
-     "cols": COLS, "rows": ROWS, "sprites": num_sprites, "missing": missing},
-    open(f"{OUT}/meta.json", "w"),
-)
+with open(f"{OUT}/meta.json", "w", encoding="utf-8") as f:
+    json.dump(
+        {
+            "duration": dur,
+            "interval": IV,
+            "total": total,
+            "thumb": [W, H],
+            "cols": COLS,
+            "rows": ROWS,
+            "sprites": num_sprites,
+            "missing": missing,
+        },
+        f,
+    )
 print(f"ok: {num_sprites} sprites, {missing} falhas")
