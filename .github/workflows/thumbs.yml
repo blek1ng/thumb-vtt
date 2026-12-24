@@ -88,8 +88,8 @@ jobs:
           pids=()
 
           aws s3 cp out/ "$DEST" --recursive --endpoint-url "$ENDPOINT" \
-            --exclude "*" --include "sprite_*.jpg" \
-            --content-type "image/jpeg" --cache-control "$CACHE" & pids+=($!)
+            --exclude "*" --include "sprite_*.webp" \
+            --content-type "image/webp" --cache-control "$CACHE" & pids+=($!)
 
           aws s3 cp out/meta.json "${DEST}meta.json" --endpoint-url "$ENDPOINT" \
             --content-type "application/json" --cache-control "$CACHE" & pids+=($!)

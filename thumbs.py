@@ -96,7 +96,7 @@ for s in range(num_sprites):
     sheet = Image.new("RGB", (COLS * W, math.ceil(len(chunk) / COLS) * H))
     for k, im in enumerate(chunk):
         sheet.paste(im, ((k % COLS) * W, (k // COLS) * H))
-    sheet.save(f"{OUT}/sprite_{s + 1:0{pad_len}d}.jpg", quality=70)
+    sheet.save(f"{OUT}/sprite_{s + 1:0{pad_len}d}.webp", quality=65, method=6)
 
 
 def fmt(sec):
@@ -114,7 +114,7 @@ if WRITE_VTT:
         s, k = divmod(i, per)
         x, y = (k % COLS) * W, (k // COLS) * H
         lines.append(f"{fmt(start)} --> {fmt(end)}")
-        lines.append(f"sprite_{s + 1:0{pad_len}d}.jpg#xywh={x},{y},{W},{H}")
+        lines.append(f"sprite_{s + 1:0{pad_len}d}.webp#xywh={x},{y},{W},{H}")
         lines.append("")
     with open(f"{OUT}/thumbs.vtt", "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
